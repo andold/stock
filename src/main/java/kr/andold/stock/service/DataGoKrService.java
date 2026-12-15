@@ -50,7 +50,22 @@ public class DataGoKrService {
 		serviceKey = value;
 	}
 
+	// 공공데이터포털 API 오류 응답(폐기된 서비스, 키 오류, 호출 제한 등). 잡이 실패로 끝나도록 던진다.
+	public static class DataGoKrException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		public DataGoKrException(String message) {
+			super(message);
+		}
+
+		public DataGoKrException(String message, Throwable cause) {
+			super(message, cause);
+		}
+	}
+
 	public static String read(String url) {
+		String masked = maskServiceKey(url);
+		HttpResponse<String> response;
 		try {
 	        URI uri = URI.create(url);  // URI.create()는 자동으로 인코딩합니다.
 	        HttpClient client = HttpClient.newHttpClient();
@@ -58,16 +73,31 @@ public class DataGoKrService {
 	                .uri(uri)
 	                .GET()
 	                .build();
-	        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-	        if (response.statusCode() == 200) {
-	            String responseBody = response.body();
-	            return responseBody;
-	        }	
+	        response = client.send(request, HttpResponse.BodyHandlers.ofString());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new DataGoKrException(String.format("API 호출 중단: %s", masked), e);
 		} catch (Exception e) {
-			return "Exception";
+			throw new DataGoKrException(String.format("API 호출 실패: %s - %s", masked, e.getLocalizedMessage()), e);
 		}
 
-		return "";
+		if (response.statusCode() != 200) {
+			throw new DataGoKrException(String.format("API 오류 응답 『HTTP %d』: %s - 『%s』", response.statusCode(), masked, Utility.ellipsis(response.body(), 256, 64)));
+		}
+
+		return response.body();
+	}
+
+	// 응답 헤더의 resultCode가 "00"(NORMAL SERVICE)이 아니면 오류. 데이터가 없는 날은 "00" + 빈 items 로 온다.
+	public static void checkResponse(ResultDataGoKr.ResponseDomain<?> response, String html) {
+		ResultDataGoKr.HeaderDomain header = response == null ? null : response.getHeader();
+		if (header == null || !"00".equals(header.getResultCode())) {
+			throw new DataGoKrException(String.format("API 오류 응답 『%s』: 『%s』", header, Utility.ellipsis(html, 256, 64)));
+		}
+	}
+
+	private static String maskServiceKey(String url) {
+		return url == null ? null : url.replaceAll("serviceKey=[^&]*", "serviceKey=***");
 	}
 
 	public static PriceDomain toPriceDomain(ResultDataGoKr.PriceEtfDomain domain) {
@@ -189,6 +219,7 @@ public class DataGoKrService {
 			log.debug("{} 『{}/{}』종목정보::getItemInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, Utility.ellipsis(html, 128, 32));
 
 			ResultDataGoKr.ResultItem result = Utility.parseJsonLine(html, ResultDataGoKr.ResultItem.class);
+			checkResponse(result == null ? null : result.getResponse(), html);
 			List<ResultDataGoKr.ItemDomain> list = result.getResponse().getBody().getItems().getItem();
 			if (list == null || list.isEmpty()) {
 				break;
@@ -228,10 +259,7 @@ public class DataGoKrService {
 			String html = read(url);
 			log.debug("{} 『{}/{}』주식시세::getStockPriceInfo(『{}』)- 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, zdt, Utility.ellipsis(html, 128, 64));
 			ResultDataGoKr.ResultPriceCompany result = Utility.parseJsonLine(html, ResultDataGoKr.ResultPriceCompany.class);
-			if (result == null) {
-				log.debug("{} 『NULL:{}/{}』주식시세::getStockPriceInfo(『{}』, 『{}』)", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt);
-				break;
-			}
+			checkResponse(result == null ? null : result.getResponse(), html);
 
 			List<ResultDataGoKr.PriceCompanyDomain> list = result.getResponse().getBody().getItems().getItem();
 			if (list == null || list.isEmpty()) {
@@ -270,10 +298,7 @@ public class DataGoKrService {
 			String html = read(url);
 			log.debug("{} 주식시세::getETFPriceInfo(『{}』)- 『{}』", Utility.indentMiddle(), zdt, Utility.ellipsis(html, 128, 64));
 			ResultDataGoKr.ResultPriceCompany result = Utility.parseJsonLine(html, ResultDataGoKr.ResultPriceCompany.class);
-			if (result == null) {
-				log.debug("{} 『NULL』주식시세::getETFPriceInfo(『{}』, 『{}』) - 『{}/{}』", Utility.indentMiddle(), code, zdt, cx, NUMBER_OF_PAGES);
-				break;
-			}
+			checkResponse(result == null ? null : result.getResponse(), html);
 
 			List<ResultDataGoKr.PriceCompanyDomain> list = result.getResponse().getBody().getItems().getItem();
 			if (list == null || list.isEmpty()) {

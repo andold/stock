@@ -101,6 +101,7 @@ public class CrawlDividendLatestDataGoKrCompanyJob implements Job {
 				String html = DataGoKrService.read(url);
 				log.debug("{} CrawlDividendLatestDataGoKrCompanyJob::main()- 『{}』", Utility.indentMiddle(), Utility.ellipsis(html, 128, 64));
 				ResultDataGoKr.ResultDividend result = Utility.parseJsonLine(html, ResultDataGoKr.ResultDividend.class);
+				DataGoKrService.checkResponse(result == null ? null : result.getResponse(), html);
 				List<ResultDataGoKr.DividendDomain> list = result.getResponse().getBody().getItems().getItem();
 				if (list == null || list.isEmpty()) {
 					break;
