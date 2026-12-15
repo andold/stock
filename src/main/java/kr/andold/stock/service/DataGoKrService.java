@@ -46,7 +46,7 @@ public class DataGoKrService {
 	@Getter private static String serviceKey;
 	@Value("${application.service.key.apis.data.go.kr}")
 	public void setServiceKey(String value) {
-		log.info("{} setServiceKey(『{}』)", Utility.indentMiddle(), value);
+		log.info("{} setServiceKey(『{}』)", Utility.indentMiddle(), value == null || value.isBlank() ? "EMPTY" : "***");
 		serviceKey = value;
 	}
 
@@ -96,7 +96,7 @@ public class DataGoKrService {
 		}
 	}
 
-	private static String maskServiceKey(String url) {
+	public static String maskServiceKey(String url) {
 		return url == null ? null : url.replaceAll("serviceKey=[^&]*", "serviceKey=***");
 	}
 
@@ -213,7 +213,7 @@ public class DataGoKrService {
 			if (isinCode != null && !isinCode.isBlank()) {
 				url = String.format("%s&isinCd=%s", url, isinCode);
 			}
-			log.debug("{} 『{}/{}』종목정보::getItemInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, url);
+			log.debug("{} 『{}/{}』종목정보::getItemInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, maskServiceKey(url));
 
 			String html = DataGoKrService.read(url);
 			log.debug("{} 『{}/{}』종목정보::getItemInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, Utility.ellipsis(html, 128, 32));
@@ -254,7 +254,7 @@ public class DataGoKrService {
 			if (code != null && !code.isBlank()) {
 				url = String.format("%s&likeSrtnCd=%s", url, code);
 			}
-			log.debug("{} 『{}/{}』주식시세::getStockPriceInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, url);
+			log.debug("{} 『{}/{}』주식시세::getStockPriceInfo(『{}』, 『{}』) - 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, code, zdt, maskServiceKey(url));
 
 			String html = read(url);
 			log.debug("{} 『{}/{}』주식시세::getStockPriceInfo(『{}』)- 『{}』", Utility.indentMiddle(), cx, NUMBER_OF_PAGES, zdt, Utility.ellipsis(html, 128, 64));
@@ -293,7 +293,7 @@ public class DataGoKrService {
 			if (code != null && !code.isBlank()) {
 				url = String.format("%s&likeSrtnCd=%s", url, code);
 			}
-			log.debug("{} 주식시세::getETFPriceInfo(『{}』, 『{}』) - 『{}/{}』『{}』", Utility.indentMiddle(), code, zdt, cx, NUMBER_OF_PAGES, url);
+			log.debug("{} 주식시세::getETFPriceInfo(『{}』, 『{}』) - 『{}/{}』『{}』", Utility.indentMiddle(), code, zdt, cx, NUMBER_OF_PAGES, maskServiceKey(url));
 
 			String html = read(url);
 			log.debug("{} 주식시세::getETFPriceInfo(『{}』)- 『{}』", Utility.indentMiddle(), zdt, Utility.ellipsis(html, 128, 64));
