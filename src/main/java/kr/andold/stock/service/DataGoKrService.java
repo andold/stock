@@ -30,11 +30,11 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class DataGoKrService {
 	// KRX에 상장된 종목에 대한 정보조회
-	public static final String URL_GET_ITEM_INFO = "https://apis.data.go.kr/1160100/service/GetKrxListedInfoService/getItemInfo?resultType=json";
+	public static final String URL_GET_ITEM_INFO = "https://apis.data.go.kr/1160100/GetKrxListedInfoService_V2/getItemInfo_V2?resultType=json";
 	// 주가 회사
-	private static final String URL_GET_STOCK_PRICE_INFO = "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo?resultType=json";
+	private static final String URL_GET_STOCK_PRICE_INFO = "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2?resultType=json";
 	//	주가 ETF
-	private static final String URL_GET_ETF_PRICE_INFO = "https://apis.data.go.kr/1160100/service/GetSecuritiesProductInfoService/getETFPriceInfo?resultType=json";
+	private static final String URL_GET_ETF_PRICE_INFO = "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V2/getETFPriceInfo_V2?resultType=json";
 
 	private static final int NUMBER_OF_ROWS = 1024 * 8;
 	private static final int NUMBER_OF_PAGES = 4;
