@@ -43,7 +43,7 @@ repositories {
 }
 
 dependencies {
-	implementation("kr.andold:utils:0.1.1")
+	implementation("kr.andold:utils:0.1.2")
 	implementation("org.apache.zookeeper:zookeeper:3.9.3")
 	implementation("org.postgresql:postgresql:42.7.4")
 	implementation("org.seleniumhq.selenium:selenium-java:4.44.0")
