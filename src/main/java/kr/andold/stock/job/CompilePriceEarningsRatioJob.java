@@ -7,8 +7,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,6 +115,9 @@ public class CompilePriceEarningsRatioJob implements Job {
 
 		Map<String, Float> map = compileByCurrentPrice();
 		compileByThenPrice(map);
+		dividends = null;	//	다음 실행까지 2년치 목록을 들고 있지 않는다
+		prices = null;
+		resetStoppedDividend(map);
 		List<ItemDomain> items = new ArrayList<>();
 		for (String code : map.keySet()) {
 			ItemDomain item = ItemDomain.builder().code(code).priceEarningsRatio(map.get(code)).build();
@@ -218,7 +223,8 @@ public class CompilePriceEarningsRatioJob implements Job {
 		log.info("{} compileByCurrentPrice()", Utility.indentStart());
 		long started = System.currentTimeMillis();
 
-		Date ago = Date.from(start.toInstant());
+		//	연간 배당 합계가 잘리지 않게, start와 상관없이 작년 1월 1일부터 읽는다
+		Date ago = firstDayOfYear(1);
 
 		DividendHistoryParam dividendHistoryParam = DividendHistoryParam.builder().start(ago).build();
 		dividends = dividendHistoryService.search(dividendHistoryParam);
@@ -281,6 +287,36 @@ public class CompilePriceEarningsRatioJob implements Job {
 		
 		log.info("{} 『#{}』 compileByCurrentPrice() - {}", Utility.indentEnd(), Utility.size(mapMaxRecent), Utility.toStringPastTimeReadable(started));
 		return mapMaxRecent;
+	}
+
+	//	배당이 끊긴 종목은 0으로. 지난해 결산 배당은 봄에야 등록되므로, 작년이 아니라 재작년 1월 1일 이후 배당이 없을 때만 끊긴 것으로 본다
+	private void resetStoppedDividend(Map<String, Float> map) {
+		log.info("{} resetStoppedDividend(#{})", Utility.indentStart(), Utility.size(map));
+		long started = System.currentTimeMillis();
+
+		Set<String> codes = new HashSet<>();
+		for (DividendHistoryDomain dividend : dividendHistoryService.search(DividendHistoryParam.builder().start(firstDayOfYear(2)).build())) {
+			if (dividend.getDividend() > 0) {
+				codes.add(dividend.getCode());
+			}
+		}
+
+		int count = 0;
+		for (ItemDomain item : itemService.search(null)) {
+			Float before = item.getPriceEarningsRatio();
+			if (before == null || before == 0f || codes.contains(item.getCode())) {
+				continue;
+			}
+
+			map.put(item.getCode(), 0f);
+			count++;
+		}
+
+		log.info("{} 『#{}』 resetStoppedDividend(#{}) - {}", Utility.indentEnd(), count, Utility.size(map), Utility.toStringPastTimeReadable(started));
+	}
+
+	private static Date firstDayOfYear(int yearsAgo) {
+		return Date.from(LocalDate.now(Utility.ZONE_ID_KST).minusYears(yearsAgo).withDayOfYear(1).atStartOfDay(Utility.ZONE_ID_KST).toInstant());
 	}
 
 }

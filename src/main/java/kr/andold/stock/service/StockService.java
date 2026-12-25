@@ -96,11 +96,6 @@ public class StockService {
 		// 상장일, 배당일 대표 지정
 		CrudList<PriceDomain> priceResult1 = priceService.compile(prices, items, histories);
 
-		// 최근 배당수익률 적용
-		List<ItemDomain> perItems = compilePriceEarningsRatioByHistoriesAndPrices(histories, prices);
-		CrudList<ItemDomain> crudItems = itemService.differ(items, perItems);
-		List<ItemDomain> updated = itemService.update(crudItems.getUpdates());
-		
 		// 중복 삭제
 		int removed = itemService.dedup(items);
 		removed += dividendHistoryService.dedup(histories);
@@ -109,62 +104,8 @@ public class StockService {
 		removed += dividendHistoryService.clean(mapItem, histories);
 		removed += priceService.clean(mapItem, prices);
 		
-		log.info("{} 『{}』『{}』『±#{}』『-#{}』 compile() - {}", Utility.indentEnd(), priceResult, priceResult1, Utility.size(updated), removed, Utility.toStringPastTimeReadable(started));
-		return updated;
-	}
-
-	private List<ItemDomain> compilePriceEarningsRatioByHistoriesAndPrices(List<DividendHistoryDomain> histories, List<PriceDomain> prices) {
-		List<ItemDomain> items = new ArrayList<>();
-		Map<String, Integer> mapHistory = dividendHistoryService.sumYearly(histories);
-		Map<String, PriceDomain> mapPrice = priceService.currentPrice(prices);
-		int thisYear = LocalDate.now().getYear();
-		
-		for (String code : mapPrice.keySet()) {
-			Float max = null;
-			for (int cx = thisYear - 2; cx <= thisYear; cx++) {
-				String key = String.format("%s.%d", code, cx);
-				Integer dividend = mapHistory.get(key);
-				if (dividend == null) {
-					continue;
-				}
-
-				PriceDomain price = mapPrice.get(code);
-				if (price == null) {
-					continue;
-				}
-
-				Integer currentPrice = price.getClosing();
-				if (currentPrice == null) {
-					continue;
-				}
-				
-				float par = dividend * 100f / currentPrice;
-				if (max == null) {
-					max = par;
-					continue;
-				}
-
-				max = Math.max(max, par);
-			}
-			
-			if (max == null) {
-				items.add(ItemDomain
-						.builder()
-						.code(code)
-						.priceEarningsRatio(0f)
-						.build());
-				continue;
-			}
-			
-			items.add(ItemDomain
-					.builder()
-					.code(code)
-					.priceEarningsRatio(max)
-					.build());
-			
-		}
-		
-		return items;
+		log.info("{} 『{}』『{}』『-#{}』 compile() - {}", Utility.indentEnd(), priceResult, priceResult1, removed, Utility.toStringPastTimeReadable(started));
+		return new ArrayList<>();	// 배당수익률은 CompilePriceEarningsRatioJob이 계산하므로 여기서 바뀌는 종목은 없다
 	}
 
 	// 주간 대표일자 월간 대표일자 연간 대표일자 특수(현재는 배당일) 대표일자 지정
